@@ -38,7 +38,34 @@ app.on('certificate-error', (evento, _wc, url, _error, _cert, callback) => {
   callback(false)
 })
 
+// ---------- seguridad ----------
+// La página solo puede hablar con el servidor Jitsi que el host escribió al conectar.
+// Cualquier otra dirección de internet se bloquea: si alguien lograra meter código en la
+// sala, no podría cargar más scripts ni mandar datos a otro lado.
+let hostPermitido = null
+function hostDe (url) { try { return new URL(url).host.toLowerCase() } catch (e) { return null } }
+function esPaginaPropia (frame) {
+  try { return !!frame && frame.url.startsWith('file://') && frame.url.split('?')[0].endsWith('/index.html') } catch (e) { return false }
+}
+// permisos del navegador que el receptor sí usa (entra sin cámara ni micrófono)
+const PERMISOS = new Set(['fullscreen', 'clipboard-sanitized-write'])
+
 function crearVentana () {
+  session.defaultSession.webRequest.onBeforeRequest((det, cb) => {
+    let u
+    try { u = new URL(det.url) } catch (e) { return cb({ cancel: true }) }
+    if (['file:', 'data:', 'blob:', 'devtools:', 'chrome-extension:'].includes(u.protocol)) return cb({})
+    if ((u.protocol === 'https:' || u.protocol === 'wss:') && hostPermitido && u.host.toLowerCase() === hostPermitido) return cb({})
+    console.warn('[seguridad] bloqueado:', det.url)
+    cb({ cancel: true })
+  })
+  session.defaultSession.setPermissionRequestHandler((_wc, permiso, cb) => {
+    const ok = PERMISOS.has(permiso)
+    if (!ok) console.warn('[seguridad] permiso negado:', permiso)
+    cb(ok)
+  })
+  session.defaultSession.setPermissionCheckHandler((_wc, permiso) => PERMISOS.has(permiso))
+
   // Prosody y el bridge esperan que las conexiones vengan del propio servidor
   session.defaultSession.webRequest.onBeforeSendHeaders({ urls: ['https://*/*', 'wss://*/*'] }, (det, cb) => {
     try {
@@ -60,9 +87,9 @@ function crearVentana () {
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'), // el módulo NDI vive aquí (window.puente)
       nodeIntegration: false, // la sala corre como navegador normal: lib-jitsi-meet falla si detecta Node
-      contextIsolation: false, // comparte window con el preload, sin copiar cada cuadro
-      sandbox: false,
-      webSecurity: false, // carga config.js y lib-jitsi-meet desde tu servidor Jitsi
+      contextIsolation: true, // la página no puede tocar el preload ni llegar a Node (cada cuadro se copia: ~1 MB a 360p)
+      sandbox: false, // el preload necesita cargar el módulo NDI nativo
+      webSecurity: false, // la página es file:// y lib-jitsi-meet pide al servidor sin CORS; lo acota hostPermitido
       backgroundThrottling: false
     }
   })
@@ -71,6 +98,11 @@ function crearVentana () {
     if (/^https:\/\//.test(url)) shell.openExternal(url)
     return { action: 'deny' }
   })
+  // la ventana nunca sale de index.html
+  ventana.webContents.on('will-navigate', (e, url) => {
+    if (!url.startsWith('file://')) e.preventDefault()
+  })
+  ventana.webContents.on('will-attach-webview', (e) => e.preventDefault())
   ventana.loadFile(path.join(__dirname, 'index.html'), argsPrueba ? { query: argsPrueba } : undefined)
   if (argsPrueba) {
     ventana.webContents.on('console-message', (...a) => {
@@ -80,8 +112,17 @@ function crearVentana () {
   }
 }
 
-ipcMain.on('salir', (_e, codigo) => { app.exit(Number(codigo) || 0) })
+ipcMain.on('salir', (e, codigo) => {
+  if (!esPaginaPropia(e.senderFrame)) return
+  app.exit(Number(codigo) || 0)
+})
+ipcMain.on('servidor', (e, url) => {
+  if (!esPaginaPropia(e.senderFrame)) return
+  const h = /^https:\/\//.test(String(url)) ? hostDe(url) : null
+  if (h) { hostPermitido = h; console.log('[seguridad] servidor permitido:', h) }
+})
 ipcMain.on('ventana', (e, accion) => {
+  if (!esPaginaPropia(e.senderFrame)) return
   const v = BrowserWindow.fromWebContents(e.sender)
   if (!v) return
   if (accion === 'ocultar') v.hide()

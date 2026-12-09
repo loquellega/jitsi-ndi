@@ -9,7 +9,7 @@
 'use strict'
 
 // window.puente lo crea preload.js: da acceso al módulo NDI sin exponer Node a la página
-const puente = window.puente || { version: '?', equipo: '?', ndi: { disponible: false, error: 'sin preload' }, salir () {}, ventana () {} }
+const puente = window.puente || { version: '?', equipo: '?', ndi: { disponible: false, error: 'sin preload' }, servidor () {}, salir () {}, ventana () {} }
 const ndi = puente.ndi
 
 const $ = (id) => document.getElementById(id)
@@ -433,6 +433,7 @@ async function conectar () {
     return
   }
   ponerEstado(t('cargandoLib'))
+  if (puente.servidor) puente.servidor(servidor) // el proceso principal solo deja pasar este servidor
   if (!estado.libDesde) {
     await cargarScript(`${servidor}/config.js?t=${Date.now()}`)
     await cargarScript(`${servidor}/libs/lib-jitsi-meet.min.js`)
