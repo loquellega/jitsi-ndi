@@ -101,7 +101,7 @@ jobs:
           if (-not $p.WaitForExit(120000)) { Stop-Process $p -Force; throw 'La autoprueba no terminó a tiempo' }
           if ($p.ExitCode -ne 0) { throw "La autoprueba falló (código $($p.ExitCode))" }
           'Autoprueba OK: el módulo NDI funciona dentro del ejecutable'
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: jitsi-ndi-windows
           path: |
