@@ -2,7 +2,8 @@
   jitsi-ndi · puente entre la ventana y Node
   La página de la sala corre como un navegador normal (sin Node), porque
   lib-jitsi-meet cambia de comportamiento si detecta Node. Aquí se carga el
-  módulo NDI y se le da a la página solo lo que necesita: window.puente.
+  módulo NDI y se le da a la página solo lo que necesita: window.jitsiNdi,
+  a través de contextBridge (la página no ve ni modifica este archivo).
 
   Diseño, investigación y desarrollo: Héctor Cruz Juárez — https://hectorcruz.com.mx
   Colección Alchemy of Meaning.
@@ -10,14 +11,14 @@
 'use strict'
 
 const os = require('os')
-const { ipcRenderer } = require('electron')
+const { contextBridge, ipcRenderer } = require('electron')
 const pkg = require('../package.json')
 
 let grandiose = null
 let errorNdi = null
 try { grandiose = require('@stagetimerio/grandiose') } catch (e) { errorNdi = e }
 
-window.puente = {
+contextBridge.exposeInMainWorld('jitsiNdi', {
   version: pkg.version,
   equipo: os.hostname(),
   ndi: {
@@ -27,10 +28,12 @@ window.puente = {
 
     // Crea una señal NDI. Devuelve { nombreCompleto, enviar(datosRGBA, ancho, alto), cerrar() }
     async crear (nombre) {
+      nombre = String(nombre).slice(0, 80)
       const sender = await grandiose.send({ name: nombre, clockVideo: false, clockAudio: false })
       return {
         nombreCompleto: sender.sourcename(),
         enviar (datos, ancho, alto) {
+          if (!ArrayBuffer.isView(datos) || datos.byteLength !== ancho * alto * 4) return Promise.reject(new Error('cuadro inválido'))
           return sender.video({
             xres: ancho,
             yres: alto,
@@ -84,6 +87,8 @@ window.puente = {
       return { ok: true, motivo: `"${fuente.name}" llega por NDI a ${video.xres}×${video.yres}` + (audio ? ` con audio ${audio.sampleRate} Hz, ${audio.channels || audio.noChannels || '?'} canal(es)` : '') }
     }
   },
-  salir (codigo) { ipcRenderer.send('salir', codigo) },
-  ventana (accion) { ipcRenderer.send('ventana', accion) }
-}
+  // el host avisa a qué servidor Jitsi se va a conectar; todo lo demás queda bloqueado
+  servidor (url) { ipcRenderer.send('servidor', String(url)) },
+  salir (codigo) { ipcRenderer.send('salir', Number(codigo) || 0) },
+  ventana (accion) { if (accion === 'ocultar' || accion === 'mostrar') ipcRenderer.send('ventana', accion) }
+})
