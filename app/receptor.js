@@ -8,8 +8,8 @@
 */
 'use strict'
 
-// window.puente lo crea preload.js: da acceso al módulo NDI sin exponer Node a la página
-const puente = window.puente || { version: '?', equipo: '?', ndi: { disponible: false, error: 'sin preload' }, servidor () {}, salir () {}, ventana () {} }
+// window.jitsiNdi lo crea preload.js (contextBridge): da acceso al módulo NDI sin exponer Node a la página
+const puente = window.jitsiNdi || { version: '?', equipo: '?', ndi: { disponible: false, error: 'sin preload' }, servidor () {}, salir () {}, ventana () {} }
 const ndi = puente.ndi
 
 const $ = (id) => document.getElementById(id)

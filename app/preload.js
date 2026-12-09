@@ -2,7 +2,7 @@
   jitsi-ndi · puente entre la ventana y Node
   La página de la sala corre como un navegador normal (sin Node), porque
   lib-jitsi-meet cambia de comportamiento si detecta Node. Aquí se carga el
-  módulo NDI y se le da a la página solo lo que necesita: window.puente,
+  módulo NDI y se le da a la página solo lo que necesita: window.jitsiNdi,
   a través de contextBridge (la página no ve ni modifica este archivo).
 
   Diseño, investigación y desarrollo: Héctor Cruz Juárez — https://hectorcruz.com.mx
@@ -18,7 +18,7 @@ let grandiose = null
 let errorNdi = null
 try { grandiose = require('@stagetimerio/grandiose') } catch (e) { errorNdi = e }
 
-contextBridge.exposeInMainWorld('puente', {
+contextBridge.exposeInMainWorld('jitsiNdi', {
   version: pkg.version,
   equipo: os.hostname(),
   ndi: {

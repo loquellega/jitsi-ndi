@@ -85,7 +85,7 @@ function crearVentana () {
     autoHideMenuBar: true,
     show: true,
     webPreferences: {
-      preload: path.join(__dirname, 'preload.js'), // el módulo NDI vive aquí (window.puente)
+      preload: path.join(__dirname, 'preload.js'), // el módulo NDI vive aquí (window.jitsiNdi)
       nodeIntegration: false, // la sala corre como navegador normal: lib-jitsi-meet falla si detecta Node
       contextIsolation: true, // la página no puede tocar el preload ni llegar a Node (cada cuadro se copia: ~1 MB a 360p)
       sandbox: false, // el preload necesita cargar el módulo NDI nativo
